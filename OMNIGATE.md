@@ -35,14 +35,41 @@ Key，即可在任意兼容 OpenAI 格式的工具中调用各家模型，无需
 
 ## 与上游的差异
 
+品牌与部署：
+
 - 品牌资源替换为 Omnigate（透明背景标识、favicon、apple-touch-icon、桌面端图标），
   设计源文件与派生说明见 [docs/brand/](./docs/brand/)
 - 前端品牌兜底改为统一引用 `DEFAULT_SYSTEM_NAME` / `DEFAULT_LOGO`，
   取代原先三处各自硬编码的字面量
 - 后端默认 `SystemName`、页面 title / meta、Electron 窗口标题
-- 新增上述生产部署配置与备份脚本
+- 新增上述生产部署配置与备份脚本；Caddy 信任 Cloudflare 网段，以取得真实客户端 IP
 
-上游的功能代码、协议适配、计费逻辑未作修改。
+功能：
+
+- 站内文档 `/docs`（`web/src/features/docs/`）。`DocsLink` 默认留空，留空时使用
+  站内文档；首页、关于页的文案和首页视觉重做
+- 控制台「服务状态」页：
+  - 实时请求面板（`middleware/live-metrics.go`、`pkg/perf_metrics/live.go`），
+    进程内统计，重启后清零
+  - 依赖健康检查 `/api/status/health`
+  - 个人最近请求 `/api/log/self/recent`
+- 流式请求结束时，按结束原因标记成功、失败或部分完成
+  （`relay/common/stream_status.go`、`relay/helper/stream_scanner.go`）
+- 性能指标默认改为按分钟分桶、每分钟落库、保留 30 天
+  （`setting/perf_metrics_setting/config.go`）
+- 排行榜加入用户统计
+
+协议适配和计费逻辑没有改动。以下上游后端文件被改过，合并上游时要留意冲突：
+
+- `constant/context_key.go`
+- `controller/log.go`、`controller/perf_metrics.go`
+- `model/log.go`
+- `relay/common/stream_status.go`、`relay/helper/stream_scanner.go`
+- `router/api-router.go`、`router/relay-router.go`
+- `setting/operation_setting/general_setting.go`、`setting/perf_metrics_setting/config.go`
+
+前端改动集中在 `web/src/features/` 下的 home、about、dashboard、rankings、
+performance-metrics，以及布局组件和各语言的 i18n 词条。
 
 ## 联系
 

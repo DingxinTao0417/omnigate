@@ -3,7 +3,7 @@
 面向单机 VPS + Cloudflare 托管域名的生产部署。本文的目标形态：
 
 ```
-用户 ──HTTPS──> VPS:443 (Caddy) ──> omnigate:3000 ──> postgres + redis
+用户 ──HTTPS──> [Cloudflare，橙云时] ──> VPS:443 (Caddy) ──> omnigate:3000 ──> postgres + redis
 ```
 
 使用 `docker-compose.prod.yml` 而非仓库里的 `docker-compose.yml`。后者的
@@ -25,12 +25,16 @@ registry，服务器只拉取运行。
 
 ## 1. DNS
 
-在 Cloudflare 给 `omnigate.cc` 加一条 A 记录指向 VPS 的 IP，代理状态设为
-**仅 DNS（灰云）**。
+在 Cloudflare 给 `omnigate.cc` 加一条 A 记录指向 VPS 的 IP。代理状态灰云、
+橙云都可以用，线上从 2026-07-29 起是橙云：
 
-灰云是刻意的选择，不是省事：Cloudflare 免费版代理对单个请求有 100 秒上限，
-而大模型的长回答流式输出经常超过这个时间，走橙云会被中途切断。代价是 VPS 真实
-IP 暴露、没有 CF 的 DDoS 防护，用第 2 步的防火墙和 fail2ban 缓解。
+- **灰云（仅 DNS）**：VPS 真实 IP 暴露，没有 CF 的 DDoS 防护，靠第 2 步的防火墙
+  和 fail2ban 缓解。
+- **橙云（代理）**：所有请求都从 Cloudflare 节点进来。Caddyfile 已经配好信任
+  Cloudflare 网段、从 `Cf-Connecting-Ip` 取客户端 IP，后端才能拿到真实 IP。
+  长请求实测不会在 100 秒被切断：线上经 Cloudflare 进来、超过 110 秒的 `/v1`
+  请求有 60 条以 200 完成。非流式请求如果 100 秒内源站一个字节都没返回，可能被
+  Cloudflare 返回 524，这点未实测。源站 IP 仍然可以直连，没有限制成只允许 Cloudflare 访问。
 
 继续之前先确认解析已生效，否则第 5 步 Caddy 申请证书会失败：
 
@@ -73,6 +77,22 @@ ufw status
 
 `fail2ban` 装上即可，Ubuntu 默认启用 sshd 规则，会自动封禁暴力破解 IP。
 
+配好密钥登录后，关掉密码登录。Ubuntu 的 `50-cloud-init.conf` 里显式写了
+`PasswordAuthentication yes`，而 sshd 对同一选项只认最先读到的值，所以覆盖文件
+的名字要排在它前面：
+
+```bash
+cat > /etc/ssh/sshd_config.d/00-omnigate-hardening.conf <<'CFG'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin prohibit-password
+CFG
+sshd -t && systemctl reload ssh
+```
+
+reload 之前保持一个已登录的会话，reload 之后另开一个连接确认密钥能登录。带自动
+回滚的做法见 [deploy-log.md](./deploy-log.md) 第九节。
+
 > SSH 端口若不是 22，先 `ufw allow <端口>/tcp` 再 enable，否则会把自己关在门外。
 
 ## 3. 拉取代码
@@ -83,9 +103,13 @@ git clone https://github.com/DingxinTao0417/omnigate.git
 cd omnigate
 ```
 
-仓库是 private，会要求认证。用 GitHub Personal Access Token（Settings →
-Developer settings → Tokens，勾 `repo` 权限）作为密码，或在服务器上装 `gh`
-后 `gh auth login`。
+仓库是 private，会要求认证。推荐给服务器配只读 Deploy key：在服务器上生成密钥，
+把公钥加到仓库的 Settings → Deploy keys（不勾 write access），再用
+`git@github.com:DingxinTao0417/omnigate.git` 拉取。这样服务器上不会留着能写
+所有仓库的凭据。具体命令见 [deploy-log.md](./deploy-log.md) 第九节。
+
+临时也可以用 GitHub Personal Access Token（勾 `repo` 权限）当密码 clone，之后再
+换成 Deploy key。
 
 ## 4. 配置密钥
 
@@ -159,7 +183,10 @@ docker compose -f docker-compose.prod.yml logs caddy | grep -i certificate
 cd /opt/omnigate
 
 # 更新代码后重新构建
-git pull && docker compose -f docker-compose.prod.yml up -d --build
+git pull --ff-only && docker compose -f docker-compose.prod.yml up -d --build
+
+# Caddyfile 有改动时还要重启 caddy（光 reload 不够，原因见下）
+docker compose -f docker-compose.prod.yml restart caddy
 
 # 重启单个服务
 docker compose -f docker-compose.prod.yml restart omnigate
@@ -167,6 +194,9 @@ docker compose -f docker-compose.prod.yml restart omnigate
 # 停止（数据保留在 volume 里）
 docker compose -f docker-compose.prod.yml down
 ```
+
+`Caddyfile` 是以单个文件 bind mount 进容器的。`git pull` 改写它时会换成新的
+inode，容器读的还是旧文件，`caddy reload` 不会生效，必须重启 caddy 容器。
 
 数据库备份。`pg_data` 是 Docker volume，删掉容器不会丢，但删 volume 或机器
 故障就没了，定期导出：
@@ -185,8 +215,8 @@ gunzip -c omnigate-2026-01-01.sql.gz | docker compose -f docker-compose.prod.yml
 
 ## 排查
 
-**证书申请失败** — 检查 DNS 是否已生效、Cloudflare 是否确实是灰云（橙云会让
-Let's Encrypt 的 HTTP-01 校验拿到 CF 的 IP 而非你的 VPS）、80 端口是否放行。
+**证书申请失败** — 检查 DNS 是否已生效、80 端口是否放行。橙云不影响 HTTP-01
+校验，线上 2026-09 的续期就是在橙云下完成的。
 
 **流式响应一卡一卡的** — Caddyfile 里的 `flush_interval -1` 是关掉响应缓冲的
 关键，改动过要确认它还在。
@@ -198,6 +228,11 @@ Let's Encrypt 的 HTTP-01 校验拿到 CF 的 IP 而非你的 VPS）、80 端口
 **限流不准 / 日志里客户端 IP 都是内网地址** — `TRUSTED_PROXIES` 要覆盖 Caddy
 容器在 compose 网络里的地址段。默认 `172.16.0.0/12` 适用于 Docker 默认网段，
 自定义过网络的话用 `docker network inspect omnigate_omnigate-network` 确认。
+
+**日志里客户端 IP 都是 Cloudflare 地址** — 橙云下，Caddyfile 全局 `servers` 里
+的 `trusted_proxies` 要覆盖 Cloudflare 当前公布的网段（<https://www.cloudflare.com/ips-v4>、
+<https://www.cloudflare.com/ips-v6>），并且 `reverse_proxy` 里要保留
+`header_up X-Forwarded-For {client_ip}`。
 
 ## 关于 AGPL
 
