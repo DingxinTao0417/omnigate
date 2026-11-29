@@ -302,6 +302,8 @@ func migrateDB() error {
 		&SystemTaskLock{},
 		&CasbinRule{},
 		&AuthzRole{},
+		&ModerationHit{},
+		&ModerationBlock{},
 	)
 	if err != nil {
 		return err

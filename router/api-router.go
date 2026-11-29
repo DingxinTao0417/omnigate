@@ -285,6 +285,12 @@ func SetApiRouter(router *gin.Engine) {
 		logRoute.GET("/self/recent", middleware.UserAuth(), controller.GetUserRecentRequests)
 		logRoute.GET("/self/search", middleware.UserAuth(), middleware.SearchRateLimit(), controller.SearchUserLogs)
 
+		moderationRoute := apiRouter.Group("/moderation")
+		moderationRoute.Use(middleware.AdminAuth())
+		{
+			moderationRoute.GET("/hits", controller.GetModerationHits)
+		}
+
 		systemTaskRoute := apiRouter.Group("/system-task")
 		systemTaskRoute.Use(middleware.RootAuth())
 		{
