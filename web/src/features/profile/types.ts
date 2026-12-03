@@ -221,6 +221,8 @@ export interface CheckinStats {
 export interface CheckinStatusResponse {
   /** Whether check-in feature is enabled */
   enabled: boolean
+  /** Whether the user can check in after recharging or redeeming credits */
+  eligible: boolean
   /** Check-in statistics */
   stats: CheckinStats
 }

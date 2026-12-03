@@ -49,6 +49,18 @@ func HasCheckedInToday(userId int) (bool, error) {
 	return count > 0, err
 }
 
+var ErrCheckinRechargeRequired = errors.New("请先完成充值后再签到")
+
+// IsUserRechargeEligible reports whether the user has permanently earned
+// check-in eligibility through a successful recharge.
+func IsUserRechargeEligible(userId int) (bool, error) {
+	var user User
+	if err := DB.Select("has_recharged").Where("id = ?", userId).First(&user).Error; err != nil {
+		return false, err
+	}
+	return user.HasRecharged, nil
+}
+
 // UserCheckin 执行用户签到
 // MySQL 和 PostgreSQL 使用事务保证原子性
 // SQLite 不支持嵌套事务，使用顺序操作 + 手动回滚
@@ -56,6 +68,13 @@ func UserCheckin(userId int) (*Checkin, error) {
 	setting := operation_setting.GetCheckinSetting()
 	if !setting.Enabled {
 		return nil, errors.New("签到功能未启用")
+	}
+	eligible, err := IsUserRechargeEligible(userId)
+	if err != nil {
+		return nil, err
+	}
+	if !eligible {
+		return nil, ErrCheckinRechargeRequired
 	}
 
 	// 检查今天是否已签到

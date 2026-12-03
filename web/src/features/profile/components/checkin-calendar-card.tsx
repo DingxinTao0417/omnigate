@@ -44,6 +44,7 @@ import {
 import { formatQuotaWithCurrency } from '@/lib/currency'
 import dayjs from '@/lib/dayjs'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { getCheckinStatus, performCheckin } from '../api'
 import type { CheckinRecord } from '../types'
@@ -60,6 +61,7 @@ export function CheckinCalendarCard({
   turnstileSiteKey,
 }: CheckinCalendarCardProps) {
   const { t } = useTranslation()
+  const userId = useAuthStore((s) => s.auth.user?.id)
   const [currentMonth, setCurrentMonth] = useState(() => {
     const now = new Date()
     return new Date(now.getFullYear(), now.getMonth(), 1)
@@ -83,7 +85,7 @@ export function CheckinCalendarCard({
     isLoading,
     refetch,
   } = useQuery({
-    queryKey: ['checkin-status', currentMonthStr],
+    queryKey: ['checkin-status', userId, currentMonthStr],
     queryFn: async () => {
       const res = await getCheckinStatus(currentMonthStr)
       if (res.success && res.data) {
@@ -91,7 +93,7 @@ export function CheckinCalendarCard({
       }
       throw new Error(res.message || t('Failed to fetch checkin status'))
     },
-    enabled: checkinEnabled,
+    enabled: checkinEnabled && userId !== undefined,
     staleTime: 30000,
   })
   /* eslint-enable @tanstack/query/exhaustive-deps */
@@ -119,6 +121,11 @@ export function CheckinCalendarCard({
   }, [])
 
   const checkedToday = checkinData?.stats?.checked_in_today === true
+  const eligible = checkinData?.eligible === true
+  const turnstileConfigurationError =
+    turnstileEnabled && turnstileSiteKey.trim().length === 0
+  const checkinDisabled =
+    checkinLoading || checkedToday || !eligible || turnstileConfigurationError
   const todayAward = checkinRecordsMap[todayString]
 
   useEffect(() => {
@@ -129,17 +136,11 @@ export function CheckinCalendarCard({
     setInitialLoaded(true)
   }, [checkinData, checkedToday, initialLoaded, isLoading])
 
-  const shouldTriggerTurnstile = useCallback(
-    (message?: string) => {
-      if (!turnstileEnabled) return false
-      if (typeof message !== 'string') return true
-      return message.includes('Turnstile')
-    },
-    [turnstileEnabled]
-  )
-
   const doCheckin = useCallback(
     async (token?: string) => {
+      if (!eligible || checkedToday) return
+      if (turnstileEnabled && (!token || turnstileConfigurationError)) return
+
       setCheckinLoading(true)
       try {
         const res = await performCheckin(token)
@@ -147,19 +148,15 @@ export function CheckinCalendarCard({
           toast.success(
             `${t('Check-in successful! Received')} ${formatQuotaWithCurrency(res.data.quota_awarded)}`
           )
-          refetch()
+          void refetch()
           setTurnstileModalVisible(false)
         } else {
-          if (!token && shouldTriggerTurnstile(res.message)) {
-            if (!turnstileSiteKey) {
-              toast.error(t('Turnstile is enabled but site key is empty.'))
-              return
+          if (token && turnstileEnabled) {
+            if (res.message?.includes('Turnstile')) {
+              setTurnstileWidgetKey((v) => v + 1)
+            } else {
+              setTurnstileModalVisible(false)
             }
-            setTurnstileModalVisible(true)
-            return
-          }
-          if (token && shouldTriggerTurnstile(res.message)) {
-            setTurnstileWidgetKey((v) => v + 1)
           }
           toast.error(res.message || t('Check-in failed'))
         }
@@ -169,8 +166,24 @@ export function CheckinCalendarCard({
         setCheckinLoading(false)
       }
     },
-    [refetch, shouldTriggerTurnstile, t, turnstileSiteKey]
+    [
+      checkedToday,
+      eligible,
+      refetch,
+      t,
+      turnstileConfigurationError,
+      turnstileEnabled,
+    ]
   )
+
+  const handleCheckin = () => {
+    if (checkinDisabled) return
+    if (turnstileEnabled) {
+      setTurnstileModalVisible(true)
+      return
+    }
+    void doCheckin()
+  }
 
   const handlePrevMonth = () => {
     setCurrentMonth(
@@ -272,10 +285,13 @@ export function CheckinCalendarCard({
             key={turnstileWidgetKey}
             siteKey={turnstileSiteKey}
             onVerify={(token) => {
-              doCheckin(token)
+              void doCheckin(token)
             }}
             onExpire={() => {
-              setTurnstileWidgetKey((v) => v + 1)
+              toast.error(t('Security check expired. Please try again.'))
+            }}
+            onError={() => {
+              toast.error(t('Security check failed. Please try again.'))
             }}
           />
         </div>
@@ -320,11 +336,21 @@ export function CheckinCalendarCard({
                     ? `${t('Today')} +${formatQuotaWithCurrency(todayAward)}`
                     : t('Check in daily to receive random quota rewards')}
                 </p>
+                {!eligible && (
+                  <p className='text-muted-foreground mt-1 text-xs'>
+                    {t('Available after a successful recharge or redemption.')}
+                  </p>
+                )}
+                {turnstileConfigurationError && (
+                  <p className='text-destructive mt-1 text-xs'>
+                    {t('Turnstile is enabled but site key is empty.')}
+                  </p>
+                )}
               </div>
             </button>
             <Button
-              onClick={() => doCheckin()}
-              disabled={checkinLoading || checkedToday}
+              onClick={handleCheckin}
+              disabled={checkinDisabled}
               size='sm'
               className='w-full shrink-0 sm:w-auto'
             >

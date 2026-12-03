@@ -224,6 +224,9 @@ func InitLogDB() (err error) {
 		LOG_DB = DB
 		common.SetLogDatabaseType(common.MainDatabaseType())
 		initCol()
+		if err := backfillUserRechargeEligibilityFromManageLogs(); err != nil {
+			return err
+		}
 		return
 	}
 	db, dbType, err := chooseDB("LOG_SQL_DSN", true)
@@ -323,6 +326,9 @@ func migrateDB() error {
 			return err
 		}
 	}
+	if err := backfillUserRechargeEligibleUsers(); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -404,15 +410,24 @@ func migrateDBFast() error {
 			return err
 		}
 	}
+	if err := backfillUserRechargeEligibleUsers(); err != nil {
+		return err
+	}
 	common.SysLog("database migrated")
 	return nil
 }
 
 func migrateLOGDB() error {
 	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
-		return migrateClickHouseLogDB()
+		if err := migrateClickHouseLogDB(); err != nil {
+			return err
+		}
+		return backfillUserRechargeEligibilityFromManageLogs()
 	}
-	return LOG_DB.AutoMigrate(&Log{})
+	if err := LOG_DB.AutoMigrate(&Log{}); err != nil {
+		return err
+	}
+	return backfillUserRechargeEligibilityFromManageLogs()
 }
 
 func migrateClickHouseLogDB() error {
