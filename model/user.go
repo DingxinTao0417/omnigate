@@ -93,6 +93,7 @@ type User struct {
 	VerificationCode string                     `json:"verification_code" gorm:"-:all"`                         // this field is only for Email verification, don't save it to database!
 	AccessToken      *string                    `json:"-" gorm:"type:char(32);column:access_token;uniqueIndex"` // this token is for system management
 	Quota            int                        `json:"quota" gorm:"type:int;default:0"`
+	HasRecharged     bool                       `json:"-" gorm:"not null;default:false;column:has_recharged"`
 	UsedQuota        int                        `json:"used_quota" gorm:"type:int;default:0;column:used_quota"` // used quota
 	RequestCount     int                        `json:"request_count" gorm:"type:int;default:0;"`               // request number
 	Group            string                     `json:"group" gorm:"type:varchar(64);default:'default'"`
@@ -748,7 +749,7 @@ func (user *User) UpdateWithTx(tx *gorm.DB, updatePassword bool) error {
 			return err
 		}
 	}
-	if err = tx.Model(&current).Omit("quota", "used_quota", "request_count", "auth_version").Updates(newUser).Error; err != nil {
+	if err = tx.Model(&current).Omit("quota", "used_quota", "request_count", "auth_version", "has_recharged").Updates(newUser).Error; err != nil {
 		return err
 	}
 	return tx.First(user, user.Id).Error
@@ -1227,6 +1228,33 @@ func GetUserSetting(id int, fromDB bool) (settingMap dto.UserSetting, err error)
 		Setting: setting,
 	}
 	return userBase.GetSetting(), nil
+}
+
+// AddUserQuotaAndMarkRecharged atomically applies an administrator quota grant and
+// records permanent recharge eligibility. Cache updates happen only after commit.
+func AddUserQuotaAndMarkRecharged(id int, quota int) error {
+	if id <= 0 {
+		return errors.New("无效的 user id")
+	}
+	if quota <= 0 {
+		return errors.New("quota 必须大于0")
+	}
+	result := DB.Model(&User{}).Where("id = ?", id).Updates(map[string]interface{}{
+		"quota":         gorm.Expr("quota + ?", quota),
+		"has_recharged": true,
+	})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	gopool.Go(func() {
+		if err := cacheIncrUserQuota(id, int64(quota)); err != nil {
+			common.SysLog("failed to increase user quota: " + err.Error())
+		}
+	})
+	return nil
 }
 
 func IncreaseUserQuota(id int, quota int, db bool) (err error) {

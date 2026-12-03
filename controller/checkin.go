@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -20,22 +21,31 @@ func GetCheckinStatus(c *gin.Context) {
 		return
 	}
 	userId := c.GetInt("id")
+	eligible, err := model.IsUserRechargeEligible(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	// 获取月份参数，默认为当前月份
 	month := c.DefaultQuery("month", time.Now().Format("2006-01"))
 
-	stats, err := model.GetUserCheckinStats(userId, month)
-	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
-			"success": false,
-			"message": err.Error(),
-		})
-		return
+	stats := gin.H{}
+	if eligible {
+		stats, err = model.GetUserCheckinStats(userId, month)
+		if err != nil {
+			c.JSON(http.StatusOK, gin.H{
+				"success": false,
+				"message": err.Error(),
+			})
+			return
+		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"success": true,
 		"data": gin.H{
 			"enabled":   setting.Enabled,
+			"eligible":  eligible,
 			"min_quota": setting.MinQuota,
 			"max_quota": setting.MaxQuota,
 			"stats":     stats,
@@ -55,10 +65,14 @@ func DoCheckin(c *gin.Context) {
 
 	checkin, err := model.UserCheckin(userId)
 	if err != nil {
-		c.JSON(http.StatusOK, gin.H{
+		response := gin.H{
 			"success": false,
 			"message": err.Error(),
-		})
+		}
+		if errors.Is(err, model.ErrCheckinRechargeRequired) {
+			response["reason"] = "recharge_required"
+		}
+		c.JSON(http.StatusOK, response)
 		return
 	}
 	model.RecordLog(userId, model.LogTypeSystem, fmt.Sprintf("用户签到，获得额度 %s", logger.LogQuota(checkin.QuotaAwarded)))

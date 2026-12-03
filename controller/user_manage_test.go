@@ -134,6 +134,44 @@ func TestManageUserDemoteAdvancesAuthVersionAndRevokesSessionsOnce(t *testing.T)
 	assert.Equal(t, 1, sessionUpdateCount)
 }
 
+func TestManageUserQuotaModesPreserveRechargeEligibilityRules(t *testing.T) {
+	tests := []struct {
+		name          string
+		mode          string
+		value         int
+		initialQuota  int
+		initialFlag   bool
+		expectedQuota int
+		expectedFlag  bool
+	}{
+		{name: "add_marks_eligible", mode: "add", value: 50, initialQuota: 100, expectedQuota: 150, expectedFlag: true},
+		{name: "subtract_does_not_mark_eligible", mode: "subtract", value: 30, initialQuota: 100, expectedQuota: 70},
+		{name: "override_does_not_mark_eligible", mode: "override", value: 25, initialQuota: 100, expectedQuota: 25},
+		{name: "subtract_preserves_eligibility", mode: "subtract", value: 30, initialQuota: 100, initialFlag: true, expectedQuota: 70, expectedFlag: true},
+		{name: "override_preserves_eligibility", mode: "override", value: 0, initialQuota: 100, initialFlag: true, expectedFlag: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db := setupManageUserTestDB(t)
+			user := model.User{
+				Username: "managed-quota-user", Password: "password", Role: common.RoleCommonUser,
+				Status: common.UserStatusEnabled, Group: "default", AuthVersion: 1,
+				Quota: tt.initialQuota, HasRecharged: tt.initialFlag,
+			}
+			require.NoError(t, db.Create(&user).Error)
+
+			recorder := performManageUserRequest(t, fmt.Sprintf(`{"id":%d,"action":"add_quota","mode":%q,"value":%d}`, user.Id, tt.mode, tt.value))
+			assert.Equal(t, http.StatusOK, recorder.Code)
+			assert.Contains(t, recorder.Body.String(), `"success":true`)
+
+			var updated model.User
+			require.NoError(t, db.First(&updated, user.Id).Error)
+			assert.Equal(t, tt.expectedQuota, updated.Quota)
+			assert.Equal(t, tt.expectedFlag, updated.HasRecharged)
+		})
+	}
+}
+
 func TestManageUserDeleteReturnsImmediatelyAndUnknownActionFails(t *testing.T) {
 	db := setupManageUserTestDB(t)
 	deleted := model.User{
