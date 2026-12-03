@@ -16,12 +16,17 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { Button } from '@/components/ui/button'
 
 declare global {
   interface Window {
     turnstile?: {
-      render: (element: HTMLElement, options: Record<string, unknown>) => void
+      render: (element: HTMLElement, options: Record<string, unknown>) => string
+      remove: (widgetId: string) => void
+      reset: (widgetId: string) => void
     }
   }
 }
@@ -30,6 +35,7 @@ interface TurnstileProps {
   siteKey: string
   onVerify: (token: string) => void
   onExpire?: () => void
+  onError?: () => void
   className?: string
 }
 
@@ -37,40 +43,124 @@ export function Turnstile({
   siteKey,
   onVerify,
   onExpire,
+  onError,
   className,
 }: TurnstileProps) {
+  const { t } = useTranslation()
   const ref = useRef<HTMLDivElement | null>(null)
+  const callbacksRef = useRef({ onVerify, onExpire, onError })
+  const [loadAttempt, setLoadAttempt] = useState(0)
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
+    callbacksRef.current = { onVerify, onExpire, onError }
+  }, [onVerify, onExpire, onError])
+
+  useEffect(() => {
+    const container = ref.current
+    let disposed = false
+    let rendered = false
+    let failureReported = false
+    let widgetId: string | undefined
+    let script: HTMLScriptElement | null = null
+
+    const reportFailure = () => {
+      if (disposed || failureReported) return
+      failureReported = true
+      setFailed(true)
+      callbacksRef.current.onError?.()
+    }
+
     const render = () => {
-      if (!ref.current || !window.turnstile) return
+      if (disposed || rendered || !container || !window.turnstile) return
+      rendered = true
       try {
-        window.turnstile.render(ref.current, {
+        widgetId = window.turnstile.render(container, {
           sitekey: siteKey,
-          callback: (token: string) => onVerify(token),
-          'error-callback': () => onExpire?.(),
-          'expired-callback': () => onExpire?.(),
+          callback: (token: string) => {
+            if (disposed || failureReported) return
+            callbacksRef.current.onVerify(token)
+          },
+          'error-callback': reportFailure,
+          'expired-callback': () => {
+            if (disposed || failureReported) return
+            callbacksRef.current.onExpire?.()
+            if (widgetId) {
+              try {
+                window.turnstile?.reset(widgetId)
+              } catch {
+                /* empty */
+              }
+            }
+          },
         })
       } catch {
-        /* empty */
+        rendered = false
+        reportFailure()
       }
+    }
+
+    const handleLoad = () => {
+      if (!window.turnstile) {
+        reportFailure()
+        return
+      }
+      render()
+    }
+
+    const handleScriptError = () => {
+      script?.remove()
+      reportFailure()
     }
 
     if (window.turnstile) {
       render()
-      return
+    } else {
+      const scriptId = 'cf-turnstile'
+      script = document.querySelector<HTMLScriptElement>(`#${scriptId}`)
+      if (!script) {
+        script = document.createElement('script')
+        script.id = scriptId
+        script.src =
+          'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+        script.async = true
+        script.defer = true
+        document.head.appendChild(script)
+      }
+      script.addEventListener('load', handleLoad)
+      script.addEventListener('error', handleScriptError)
     }
-    const scriptId = 'cf-turnstile'
-    if (document.getElementById(scriptId)) return
-    const s = document.createElement('script')
-    s.id = scriptId
-    s.src =
-      'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
-    s.async = true
-    s.defer = true
-    s.onload = () => render()
-    document.head.appendChild(s)
-  }, [siteKey, onVerify, onExpire])
 
-  return <div ref={ref} className={className} />
+    return () => {
+      disposed = true
+      script?.removeEventListener('load', handleLoad)
+      script?.removeEventListener('error', handleScriptError)
+      if (widgetId) {
+        try {
+          window.turnstile?.remove(widgetId)
+        } catch {
+          /* empty */
+        }
+      }
+    }
+  }, [siteKey, loadAttempt])
+
+  return (
+    <>
+      <div ref={ref} className={className} />
+      {failed && (
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          onClick={() => {
+            setFailed(false)
+            setLoadAttempt((attempt) => attempt + 1)
+          }}
+        >
+          {t('Retry')}
+        </Button>
+      )}
+    </>
+  )
 }
