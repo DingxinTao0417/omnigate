@@ -250,6 +250,43 @@ export function hasAnyCacheTokens(
   )
 }
 
+export interface LogTokenUsage {
+  inputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+}
+
+/**
+ * Claude logs store uncached input in prompt_tokens, while OpenAI and Gemini
+ * already include cached tokens. Normalize only the display value so billing
+ * and exported log fields keep their original semantics.
+ */
+export function getLogTokenUsage(
+  log: Pick<UsageLog, 'prompt_tokens'>,
+  other: LogOtherData | null | undefined
+): LogTokenUsage {
+  const cacheReadTokens = other?.cache_tokens || 0
+  let cacheWriteTokens = other?.cache_write_tokens || 0
+  if (cacheWriteTokens <= 0) {
+    const splitCacheWriteTokens =
+      (other?.cache_creation_tokens_5m || 0) +
+      (other?.cache_creation_tokens_1h || 0)
+    cacheWriteTokens = Math.max(
+      other?.cache_creation_tokens || 0,
+      splitCacheWriteTokens
+    )
+  }
+
+  let inputTokens = log.prompt_tokens || 0
+  if (other?.input_tokens_total != null && other.input_tokens_total > 0) {
+    inputTokens = other.input_tokens_total
+  } else if (other?.claude === true) {
+    inputTokens += cacheReadTokens + cacheWriteTokens
+  }
+
+  return { inputTokens, cacheReadTokens, cacheWriteTokens }
+}
+
 export function getTieredBillingSummary(
   other: LogOtherData | null
 ): TieredBillingSummary | null {

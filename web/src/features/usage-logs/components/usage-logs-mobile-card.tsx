@@ -40,7 +40,7 @@ import { cn } from '@/lib/utils'
 
 import { LOG_TYPE_ENUM } from '../constants'
 import type { UsageLog } from '../data/schema'
-import { parseLogOther } from '../lib/format'
+import { getLogTokenUsage, parseLogOther } from '../lib/format'
 import {
   getLogTypeConfig,
   isDisplayableLogType,
@@ -193,7 +193,12 @@ function MobileTokensField({ log }: { log: UsageLog }) {
 
   if (!isDisplayableLogType(log.type)) return null
 
-  const promptTokens = log.prompt_tokens || 0
+  const other = parseLogOther(log.other)
+  const {
+    inputTokens: promptTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+  } = getLogTokenUsage(log, other)
   const completionTokens = log.completion_tokens || 0
   if (promptTokens === 0 && completionTokens === 0) {
     return (
@@ -203,14 +208,6 @@ function MobileTokensField({ log }: { log: UsageLog }) {
     )
   }
 
-  const other = parseLogOther(log.other)
-  const cacheReadTokens = other?.cache_tokens || 0
-  const cacheWrite5m = other?.cache_creation_tokens_5m || 0
-  const cacheWrite1h = other?.cache_creation_tokens_1h || 0
-  const hasSplitCache = cacheWrite5m > 0 || cacheWrite1h > 0
-  const cacheWriteTokens = hasSplitCache
-    ? cacheWrite5m + cacheWrite1h
-    : other?.cache_creation_tokens || 0
   const showCache = cacheReadTokens > 0 || cacheWriteTokens > 0
 
   return (
