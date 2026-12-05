@@ -32,9 +32,9 @@ export function WechatContactWidget() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const [collapsed, setCollapsed] = useState(() => {
     try {
-      return window.localStorage.getItem(COLLAPSED_STORAGE_KEY) === 'true'
+      return window.localStorage.getItem(COLLAPSED_STORAGE_KEY) !== 'false'
     } catch {
-      return false
+      return true
     }
   })
 

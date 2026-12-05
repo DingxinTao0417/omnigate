@@ -93,9 +93,7 @@ Roo Code 要求模型支持原生 function calling，没有降级方案。换一
 
 **Gemini CLI 怎么都连不上**
 
-连不上是正常的，它不支持自定义 OpenAI 兼容端点，\`GOOGLE_GEMINI_BASE_URL\` 只换地址不换协议。
-
-另外本站目前也没有接入 Gemini 模型，现在能用的是 Claude 和 GPT 两个系列，所以这个工具暂时用不上。
+连不上是正常的，它不支持自定义 OpenAI 兼容端点，\`GOOGLE_GEMINI_BASE_URL\` 只换地址不换协议。要用本站的 Gemini 模型，换一个支持 OpenAI 兼容或 Gemini 协议、并且允许自定义地址的客户端，模型名从[模型广场](/pricing)复制。
 
 **npm 全局安装报权限错误**
 

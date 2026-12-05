@@ -50,7 +50,7 @@ client = OpenAI(
 )
 
 resp = client.chat.completions.create(
-    model="claude-sonnet-4-5",
+    model="${ctx.exampleModel || '从模型广场复制的名称'}",
     messages=[{"role": "user", "content": "用一句话解释 CAP 定理"}],
 )
 print(resp.choices[0].message.content)
@@ -69,7 +69,7 @@ const client = new OpenAI({
 })
 
 const resp = await client.chat.completions.create({
-  model: 'claude-sonnet-4-5',
+  model: '${ctx.exampleModel || '从模型广场复制的名称'}',
   messages: [{ role: 'user', content: '用一句话解释 CAP 定理' }],
 })
 
@@ -97,7 +97,7 @@ func main() {
 
 	resp, err := client.Chat.Completions.New(context.Background(),
 		openai.ChatCompletionNewParams{
-			Model: "claude-sonnet-4-5",
+			Model: "${ctx.exampleModel || '从模型广场复制的名称'}",
 			Messages: []openai.ChatCompletionMessageParamUnion{
 				openai.UserMessage("用一句话解释 CAP 定理"),
 			},
@@ -122,7 +122,7 @@ client = Anthropic(
 )
 
 msg = client.messages.create(
-    model="claude-sonnet-4-5",
+    model="${ctx.exampleModel || '从模型广场复制的名称'}",
     max_tokens=1024,
     messages=[{"role": "user", "content": "用一句话解释 CAP 定理"}],
 )
@@ -135,7 +135,7 @@ print(msg.content[0].text)
 
 \`\`\`python
 stream = client.chat.completions.create(
-    model="claude-sonnet-4-5",
+    model="${ctx.exampleModel || '从模型广场复制的名称'}",
     messages=[{"role": "user", "content": "写一首关于并发的短诗"}],
     stream=True,
 )
@@ -150,7 +150,7 @@ for chunk in stream:
 
 \`\`\`python
 stream = client.chat.completions.create(
-    model="claude-sonnet-4-5",
+    model="${ctx.exampleModel || '从模型广场复制的名称'}",
     messages=[...],
     stream=True,
     stream_options={"include_usage": True},
@@ -178,7 +178,7 @@ tools = [{
 }]
 
 resp = client.chat.completions.create(
-    model="claude-sonnet-4-5",
+    model="${ctx.exampleModel || '从模型广场复制的名称'}",
     messages=[{"role": "user", "content": "北京今天天气怎么样"}],
     tools=tools,
 )

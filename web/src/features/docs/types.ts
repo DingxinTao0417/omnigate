@@ -20,6 +20,10 @@ For commercial licensing, please contact support@quantumnous.com
 export type DocContext = {
   baseUrl: string
   siteName: string
+  /** A live model name from the pricing catalog, or empty while it loads. */
+  exampleModel: string
+  /** A live GPT-family name when one is enabled, otherwise empty. */
+  exampleGptModel: string
 }
 
 export type DocChapter = {

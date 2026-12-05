@@ -64,7 +64,7 @@ export const settingsJson: DocChapter = {
     "ANTHROPIC_AUTH_TOKEN": "sk-你的密钥",
     "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "32000"
   },
-  "model": "claude-sonnet-4-5",
+  "model": "${ctx.exampleModel || '从模型广场复制的名称'}",
   "permissions": {
     "defaultMode": "acceptEdits",
     "allow": [
@@ -146,8 +146,8 @@ export const settingsJson: DocChapter = {
 
 \`\`\`json
 {
-  "model": "claude-sonnet-4-5",
-  "fallbackModel": "claude-haiku-4-5",
+  "model": "${ctx.exampleModel || '从模型广场复制的名称'}",
+  "fallbackModel": "${ctx.exampleModel || '从模型广场复制的名称'}",
   "includeCoAuthoredBy": false,
   "cleanupPeriodDays": 30,
   "outputStyle": "default",

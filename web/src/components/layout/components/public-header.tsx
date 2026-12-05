@@ -210,11 +210,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                 )}
               </div>
               <span className='bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 bg-clip-text text-lg font-bold tracking-[-0.02em] text-transparent sm:text-xl dark:from-blue-400 dark:via-indigo-400 dark:to-violet-400'>
-                {loading ? (
-                  <Skeleton className='h-5 w-24' />
-                ) : (
-                  displaySiteName
-                )}
+                {loading ? <Skeleton className='h-5 w-24' /> : displaySiteName}
               </span>
             </Link>
 
@@ -272,7 +268,7 @@ export function PublicHeader(props: PublicHeaderProps) {
                 <NotificationPopover
                   open={notifications.popoverOpen}
                   onOpenChange={notifications.setPopoverOpen}
-                  unreadCount={notifications.unreadCount}
+                  unreadCount={isAuthenticated ? notifications.unreadCount : 0}
                   activeTab={notifications.activeTab}
                   onTabChange={notifications.setActiveTab}
                   notice={notifications.notice}

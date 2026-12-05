@@ -49,8 +49,8 @@ winget install charmbracelet.crush
       "api_key": "$OMNIGATE_API_KEY",
       "models": [
         {
-          "id": "claude-sonnet-4-5",
-          "name": "Claude Sonnet 4.5",
+          "id": "${ctx.exampleModel || '从模型广场复制的名称'}",
+          "name": "${ctx.exampleModel || '从模型广场复制的名称'}",
           "context_window": 200000,
           "default_max_tokens": 32000
         }
@@ -76,7 +76,7 @@ python -m pip install aider-install && aider-install
 export OPENAI_API_BASE="${ctx.baseUrl}/v1"
 export OPENAI_API_KEY="sk-你的密钥"
 
-aider --model openai/claude-sonnet-4-5
+aider --model openai/${ctx.exampleModel || '从模型广场复制的名称'}
 \`\`\`
 
 也可以直接传参：\`aider --openai-api-base ... --openai-api-key ...\`。
@@ -89,8 +89,8 @@ aider --model openai/claude-sonnet-4-5
 {
   "customModels": [
     {
-      "displayName": "Claude Sonnet 4.5 (${ctx.siteName})",
-      "model": "claude-sonnet-4-5",
+      "displayName": "${ctx.exampleModel || '从模型广场复制的名称'} (${ctx.siteName})",
+      "model": "${ctx.exampleModel || '从模型广场复制的名称'}",
       "baseUrl": "${ctx.baseUrl}/v1",
       "apiKey": "sk-你的密钥",
       "provider": "generic-chat-completion-api"
@@ -105,7 +105,7 @@ aider --model openai/claude-sonnet-4-5
 
 \`GOOGLE_GEMINI_BASE_URL\` 只是换了个请求地址，发出去的请求体仍然是 Google 原生的 \`generateContent\` 格式。官方也把「支持任意自定义端点」的需求关掉了（标记为 not planned）。
 
-不过这一点目前影响不大：**本站暂时没有接入 Gemini 模型**，现在能用的是 Claude 和 GPT 两个系列。所以这一节留在这里只是备查，等以后接了 Gemini 再说。
+所以 Gemini CLI 用不上本站。要用模型广场里的 Gemini 模型，换一个允许自定义 Base URL 的客户端，名称从[模型广场](/pricing)复制。
 
 ## claude-code-router
 
@@ -148,7 +148,7 @@ export const guiClients: DocChapter = {
 2. 设置 → 模型服务 → 点「+ 添加」。
 3. 提供商类型选 **OpenAI**。
 4. API 地址填 \`${ctx.baseUrl}\`，API 密钥填你的 \`sk-\` 密钥。
-5. 在模型列表里手动添加你要用的模型 ID，比如 \`claude-sonnet-4-5\`、\`gpt-5.1\`。
+5. 在模型列表里手动添加你要用的模型 ID，从[模型广场](/pricing)复制，例如 \`${ctx.exampleModel || '模型广场里的名称'}\`。
 6. 点「检查」验证连通。
 
 注意第 4 步的地址：Cherry Studio 会自己补 \`/v1\`，所以一般填到域名就行。如果检查失败，试试补成 \`${ctx.baseUrl}/v1\`——不同版本行为略有差异。
@@ -170,7 +170,7 @@ export const guiClients: DocChapter = {
 3. **API Provider** 选 \`OpenAI Compatible\`。
 4. Base URL 填 \`${ctx.baseUrl}/v1\`。
 5. API Key 填你的密钥。
-6. Model ID 手填，比如 \`claude-sonnet-4-5\`。
+6. Model ID 手填，比如 \`${ctx.exampleModel || '从模型广场复制的名称'}\`。
 
 一个坑：**Roo Code 要求模型支持原生 tool calling**，它没有 XML 格式的降级方案。选模型时避开那些不支持函数调用的。
 
@@ -182,16 +182,16 @@ Cline 如果你想走 Anthropic 原生协议而不是 OpenAI 兼容，Provider �
 
 \`\`\`yaml
 models:
-  - name: Claude Sonnet 4.5
+  - name: ${ctx.exampleModel || '从模型广场复制的名称'}
     provider: openai
-    model: claude-sonnet-4-5
+    model: ${ctx.exampleModel || '从模型广场复制的名称'}
     apiBase: ${ctx.baseUrl}/v1
     apiKey: sk-你的密钥
     roles: [chat, edit, apply]
 
   - name: Haiku (autocomplete)
     provider: openai
-    model: claude-haiku-4-5
+    model: ${ctx.exampleModel || '从模型广场复制的名称'}
     apiBase: ${ctx.baseUrl}/v1
     apiKey: sk-你的密钥
     roles: [autocomplete]
@@ -211,8 +211,8 @@ models:
         "api_url": "${ctx.baseUrl}/v1",
         "available_models": [
           {
-            "name": "claude-sonnet-4-5",
-            "display_name": "Claude Sonnet 4.5",
+            "name": "${ctx.exampleModel || '从模型广场复制的名称'}",
+            "display_name": "${ctx.exampleModel || '从模型广场复制的名称'}",
             "max_tokens": 200000
           }
         ]

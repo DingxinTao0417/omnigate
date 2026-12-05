@@ -25,6 +25,7 @@ import { getLobeIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
 
 import { DEFAULT_TOKEN_UNIT } from '../constants'
+import type { CatalogHint } from '../lib/catalog-hint'
 import {
   getDynamicDisplayGroupRatio,
   getDynamicPricingSummary,
@@ -45,6 +46,7 @@ export interface ModelCardProps {
   showRechargePrice?: boolean
   selectedGroup?: string
   perf?: ModelPerfBadgeData
+  hint?: CatalogHint
 }
 
 export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
@@ -211,9 +213,20 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             )}
           </div>
           <div className='min-w-0'>
-            <h3 className='text-foreground truncate font-mono text-[15px] leading-tight font-bold'>
-              {props.model.model_name}
-            </h3>
+            <div className='flex min-w-0 items-center gap-1.5'>
+              <h3 className='text-foreground truncate font-mono text-[15px] leading-tight font-bold'>
+                {props.model.model_name}
+              </h3>
+              {props.hint?.badge && (
+                <span className='bg-primary/10 text-primary shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium'>
+                  {t(
+                    props.hint.badge === 'everyday'
+                      ? 'Everyday pick'
+                      : 'Coding pick'
+                  )}
+                </span>
+              )}
+            </div>
             <div className='mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm sm:mt-1 sm:gap-x-3'>
               {priceSummary}
             </div>
@@ -233,7 +246,8 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             type='button'
             onClick={handleCopy}
             className='text-muted-foreground hover:text-foreground hover:bg-muted rounded-md border p-1.5 transition-colors'
-            title={t('Copy')}
+            title={t('Copy model name')}
+            aria-label={t('Copy model name')}
           >
             <Copy className='size-3.5' />
           </button>
@@ -242,7 +256,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
 
       {/* Description */}
       <p className='text-muted-foreground mt-2 line-clamp-1 flex-1 text-[13px] leading-relaxed sm:mt-4 sm:line-clamp-2 sm:min-h-[2.5rem]'>
-        {props.model.description || t('No description available.')}
+        {props.model.description?.trim() ||
+          (props.hint
+            ? t(props.hint.fallbackKey)
+            : t('No description available.'))}
       </p>
 
       {/* Footer: left metadata and right performance summary share row alignment */}

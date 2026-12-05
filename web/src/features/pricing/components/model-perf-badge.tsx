@@ -60,6 +60,9 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
   }
 
   const { avg_latency_ms, avg_tps, success_rate } = props.perf
+  const hasLatency = Number.isFinite(avg_latency_ms) && avg_latency_ms > 0
+  const hasThroughput = Number.isFinite(avg_tps) && avg_tps > 0
+  if (!hasLatency && !hasThroughput) return null
 
   const recentRates =
     props.perf.recent_success_rates?.filter((rate) => Number.isFinite(rate)) ??
@@ -74,26 +77,33 @@ export const ModelPerfBadge = memo(function ModelPerfBadge(
   return (
     <div
       className={cn(
-        'hidden w-[132px] grid-cols-[38px_48px_30px] gap-x-2 text-right tabular-nums min-[460px]:grid',
+        'hidden gap-x-2 text-right tabular-nums min-[460px]:grid',
+        hasLatency && hasThroughput
+          ? 'w-[132px] grid-cols-[38px_48px_30px]'
+          : 'w-[84px] grid-cols-[48px_30px]',
         props.className
       )}
     >
-      <div title={t('Average latency')} className='min-w-0'>
-        <div className='text-muted-foreground/55 text-[10px] leading-4'>
-          {t('Latency short')}
+      {hasLatency && (
+        <div title={t('Average latency')} className='min-w-0'>
+          <div className='text-muted-foreground/55 text-[10px] leading-4'>
+            {t('Latency short')}
+          </div>
+          <div className='text-muted-foreground/80 font-mono text-xs leading-4 whitespace-nowrap'>
+            {formatCompactLatency(avg_latency_ms)}
+          </div>
         </div>
-        <div className='text-muted-foreground/80 font-mono text-xs leading-4 whitespace-nowrap'>
-          {formatCompactLatency(avg_latency_ms)}
+      )}
+      {hasThroughput && (
+        <div title={t('Throughput')} className='min-w-0'>
+          <div className='text-muted-foreground/55 truncate text-[10px] leading-4'>
+            {t('Throughput short')}
+          </div>
+          <div className='text-muted-foreground/80 font-mono text-xs leading-4 whitespace-nowrap'>
+            {formatCompactThroughput(avg_tps)}
+          </div>
         </div>
-      </div>
-      <div title={t('Throughput')} className='min-w-0'>
-        <div className='text-muted-foreground/55 truncate text-[10px] leading-4'>
-          {t('Throughput short')}
-        </div>
-        <div className='text-muted-foreground/80 font-mono text-xs leading-4 whitespace-nowrap'>
-          {formatCompactThroughput(avg_tps)}
-        </div>
-      </div>
+      )}
       <div
         title={`${t('Success rate')}: ${success_rate.toFixed(1)}%`}
         className='min-w-0'

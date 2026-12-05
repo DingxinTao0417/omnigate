@@ -26,7 +26,7 @@ export const introduction: DocChapter = {
   build: (ctx) => `
 # 快速开始
 
-${ctx.siteName} 是一个 AI API 中转网关。你只需要一个密钥、一个 Base URL，就能在几十种客户端里调用 Claude 和 GPT 系列模型，不用为每家厂商单独注册、充值、配置。
+${ctx.siteName} 是一个 AI API 中转网关。你只需要一个密钥、一个 Base URL，就能在兼容的客户端里调用模型广场上已启用的模型，不用为每家厂商单独注册、充值、配置。
 
 ## 三步接入
 
@@ -48,12 +48,12 @@ curl ${ctx.baseUrl}/v1/chat/completions \\
   -H "Authorization: Bearer sk-你的密钥" \\
   -H "Content-Type: application/json" \\
   -d '{
-    "model": "gpt-5.1",
+    "model": "${ctx.exampleModel || '从模型广场复制的名称'}",
     "messages": [{"role": "user", "content": "只回复两个字：连通"}]
   }'
 \`\`\`
 
-看到正常的 JSON 回复就说明通了。如果返回 401，密钥或 \`Authorization\` 头有问题；如果返回模型不存在，去[模型广场](/pricing)确认模型名的准确拼写。
+看到正常的 JSON 回复就说明通了。如果返回 401，密钥或 \`Authorization\` 头有问题；如果返回模型不存在，去[模型广场](/pricing)复制名称，不要手打教程里的旧名字。
 
 ## 接下来去哪
 
@@ -92,15 +92,15 @@ export const concepts: DocChapter = {
 | Anthropic Messages | \`${ctx.baseUrl}\` | \`/v1/messages\` | Claude Code、Cline 的 Anthropic 模式 |
 | Google Gemini | \`${ctx.baseUrl}/v1beta\` | \`/models/*\` | Gemini SDK |
 
-关键点：**协议格式和模型厂商是两件独立的事**。你可以用 OpenAI 格式去请求 \`claude-sonnet-4-5\`，网关会在中间做转换。所以一个只支持「OpenAI 兼容」的老工具，照样能用上 Claude。
+关键点：**协议格式和模型厂商是两件独立的事**。你可以用 OpenAI 格式去请求 \`${ctx.exampleModel || '模型广场里的名称'}\`，网关会在中间做转换。所以一个只支持「OpenAI 兼容」的老工具，照样能用上 Claude。
 
-上面列的 Gemini 协议是网关支持的格式，不代表已接入 Gemini 模型——目前只接了 Claude 和 GPT 两个系列。
+协议格式和已经接入的模型是两件事。当前能用哪些名字，以[模型广场](/pricing)为准，不要凭旧教程猜测。
 
 反过来也成立：Claude Code 只会说 Anthropic 方言，但通过网关，它背后跑的可以是任何已接入的模型，包括 GPT 系列。
 
 ## 模型名要写准
 
-模型名是字符串匹配，不做模糊纠正。\`gpt-5.1\` 和 \`gpt-5-1\` 是两个不同的东西，后者会直接报错。可靠的做法是从[模型广场](/pricing)复制，或者调接口列出当前可用的全部模型：
+模型名是字符串匹配，不做模糊纠正。\`${ctx.exampleModel || '模型广场里的名称'}\` 多一个字符或少一个字符都会直接报错。可靠的做法是从[模型广场](/pricing)复制，或者调接口列出当前可用的全部模型：
 
 \`\`\`bash
 curl ${ctx.baseUrl}/v1/models \\

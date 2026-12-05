@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, Menu } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -24,6 +25,11 @@ import { useTranslation } from 'react-i18next'
 import { PublicLayout } from '@/components/layout'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { getPricing } from '@/features/pricing/api'
+import {
+  pickExampleModel,
+  pickGptExample,
+} from '@/features/pricing/lib/catalog-hint'
 import { useStatus } from '@/hooks/use-status'
 import { DEFAULT_SYSTEM_NAME, PUBLIC_API_BASE_URL } from '@/lib/constants'
 
@@ -41,13 +47,24 @@ function useDocContext(): DocContext {
   // Fixed production URL, not window.location.origin: readers copy these
   // snippets into their own clients, so a localhost/LAN preview must not leak
   // an unusable address into the samples.
-  return useMemo(
-    () => ({
+  const pricingQuery = useQuery({
+    queryKey: ['pricing', 'docs-example'],
+    queryFn: getPricing,
+    staleTime: 60_000,
+    retry: false,
+  })
+  const pricingModels = pricingQuery.data?.data
+
+  return useMemo(() => {
+    const modelNames =
+      pricingModels?.map((model) => model.model_name).filter(Boolean) ?? []
+    return {
       baseUrl: PUBLIC_API_BASE_URL,
       siteName: siteName || DEFAULT_SYSTEM_NAME,
-    }),
-    [siteName]
-  )
+      exampleModel: pickExampleModel(modelNames),
+      exampleGptModel: pickGptExample(modelNames),
+    }
+  }, [pricingModels, siteName])
 }
 
 export function Docs() {

@@ -68,7 +68,7 @@ Codex 的 \`wire_api\` 决定它用哪种协议说话。**旧的 \`"chat"\`（Ch
 
 \`\`\`toml
 model_provider = "omnigate"
-model = "gpt-5.1"
+model = "${ctx.exampleGptModel || ctx.exampleModel || '从模型广场复制的 GPT 名称'}"
 model_reasoning_effort = "medium"
 approval_policy = "on-request"
 sandbox_mode = "workspace-write"
@@ -124,7 +124,7 @@ codex --profile omnigate
 \`\`\`bash
 codex                      # 交互模式
 codex exec "跑一遍测试并修掉失败的"   # 非交互，一次性执行
-codex -m gpt-5.1           # 临时指定模型
+codex -m ${ctx.exampleGptModel || ctx.exampleModel || '模型广场里的名称'}           # 临时指定模型
 codex -c model_reasoning_effort=high   # 临时覆盖任意配置项
 codex --yolo               # 跳过所有确认和沙箱，慎用
 codex mcp add ...          # 管理 MCP 服务
@@ -189,23 +189,13 @@ choco install opencode
         "apiKey": "{env:OMNIGATE_API_KEY}"
       },
       "models": {
-        "gpt-5.1": {
-          "name": "GPT-5.1",
-          "limit": { "context": 400000, "output": 128000 }
-        },
-        "claude-sonnet-4-5": {
-          "name": "Claude Sonnet 4.5",
-          "limit": { "context": 200000, "output": 64000 }
-        },
-        "claude-haiku-4-5": {
-          "name": "Claude Haiku 4.5",
-          "limit": { "context": 200000, "output": 32000 }
+        "${ctx.exampleModel || '从模型广场复制的名称'}": {
+          "name": "${ctx.exampleModel || '从模型广场复制的名称'}"
         }
       }
     }
   },
-  "model": "omnigate/claude-sonnet-4-5",
-  "small_model": "omnigate/claude-haiku-4-5"
+  "model": "omnigate/${ctx.exampleModel || '从模型广场复制的名称'}"
 }
 \`\`\`
 

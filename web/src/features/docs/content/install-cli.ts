@@ -210,8 +210,8 @@ Claude Code 认这几个环境变量：
 cat >> ~/.zshrc <<'EOF'
 export ANTHROPIC_BASE_URL="${ctx.baseUrl}"
 export ANTHROPIC_AUTH_TOKEN="sk-你的密钥"
-export ANTHROPIC_MODEL="claude-sonnet-4-5"
-export ANTHROPIC_DEFAULT_HAIKU_MODEL="claude-haiku-4-5"
+export ANTHROPIC_MODEL="${ctx.exampleModel || '从模型广场复制的名称'}"
+export ANTHROPIC_DEFAULT_HAIKU_MODEL="${ctx.exampleModel || '从模型广场复制的名称'}"
 EOF
 source ~/.zshrc
 \`\`\`
@@ -221,8 +221,8 @@ source ~/.zshrc
 \`\`\`powershell
 setx ANTHROPIC_BASE_URL "${ctx.baseUrl}"
 setx ANTHROPIC_AUTH_TOKEN "sk-你的密钥"
-setx ANTHROPIC_MODEL "claude-sonnet-4-5"
-setx ANTHROPIC_DEFAULT_HAIKU_MODEL "claude-haiku-4-5"
+setx ANTHROPIC_MODEL "${ctx.exampleModel || '从模型广场复制的名称'}"
+setx ANTHROPIC_DEFAULT_HAIKU_MODEL "${ctx.exampleModel || '从模型广场复制的名称'}"
 \`\`\`
 
 然后**新开一个终端**，进入你的项目目录，直接：
@@ -253,7 +253,7 @@ claude
   "env": {
     "ANTHROPIC_BASE_URL": "${ctx.baseUrl}",
     "ANTHROPIC_AUTH_TOKEN": "sk-你的密钥",
-    "ANTHROPIC_MODEL": "claude-sonnet-4-5"
+    "ANTHROPIC_MODEL": "${ctx.exampleModel || '从模型广场复制的名称'}"
   }
 }
 \`\`\`

@@ -35,6 +35,7 @@ import {
   type RecentRelayRequest,
 } from '@/features/dashboard/api/recent-requests'
 import {
+  requestFailureHint,
   requestOutcomeDotClass,
   requestOutcomeLabel,
   requestReasonLabel,
@@ -79,6 +80,7 @@ function RequestRow(props: { item: RecentRelayRequest }) {
   const item = props.item
   const outcome = normalizeOutcome(item.outcome)
   const reasonLabel = requestReasonLabel(t, item.reason)
+  const failureHint = requestFailureHint(t, item)
   const diagnostics = formatRequestDiagnostics(item)
 
   return (
@@ -109,11 +111,19 @@ function RequestRow(props: { item: RecentRelayRequest }) {
             </span>
           )}
           {item.request_id && (
-            <span className='max-w-[10rem] truncate font-mono' title={item.request_id}>
+            <span
+              className='max-w-[10rem] truncate font-mono'
+              title={item.request_id}
+            >
               {item.request_id}
             </span>
           )}
         </div>
+        {failureHint && (
+          <p className='text-foreground/80 mt-1 text-[11px] leading-relaxed'>
+            {failureHint}
+          </p>
+        )}
         {item.message && (
           <p className='text-muted-foreground mt-1 line-clamp-2 text-[11px]'>
             {item.message}
@@ -227,7 +237,9 @@ export function MyRecentRequestsPanel() {
           </p>
         ) : items.length === 0 ? (
           <p className='text-muted-foreground border-border/60 m-2 rounded-lg border border-dashed px-3 py-6 text-center text-xs'>
-            {t('No API requests yet. Make a call with your key to see it here.')}
+            {t(
+              'No API requests yet. Make a call with your key to see it here.'
+            )}
           </p>
         ) : (
           <div className='divide-border/50 divide-y'>

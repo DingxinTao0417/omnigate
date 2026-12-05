@@ -47,8 +47,14 @@ import {
 } from '@/components/page-transition'
 import { Button } from '@/components/ui/button'
 import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
+import { getMyRecentRequests } from '@/features/dashboard/api/recent-requests'
+import { requestFailureHint } from '@/features/dashboard/lib/request-outcome'
 import { fetchTokenKey, getApiKeys } from '@/features/keys/api'
 import type { ApiKey } from '@/features/keys/types'
+import {
+  pickExampleModel,
+  pickGptExample,
+} from '@/features/pricing/lib/catalog-hint'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { getUserModels } from '@/lib/api'
 import { MOTION_TRANSITION } from '@/lib/motion'
@@ -62,6 +68,7 @@ import {
 } from '../../hooks/use-status-data'
 import { AnnouncementsPanel } from './announcements-panel'
 import { ApiInfoPanel } from './api-info-panel'
+import { ClientSetupSnippets } from './client-setup-snippets'
 import { FAQPanel } from './faq-panel'
 import { SummaryCards } from './summary-cards'
 import { UptimePanel } from './uptime-panel'
@@ -575,7 +582,9 @@ export function OverviewDashboard() {
       },
       {
         label: t('Model selected'),
-        value: modelsQuery.data?.[0] ?? t('Loading'),
+        value:
+          pickExampleModel(modelsQuery.data ?? []) ||
+          t('Copy a name from the model square'),
         icon: Timer,
         tone: 'chart-4',
       },
@@ -583,9 +592,14 @@ export function OverviewDashboard() {
     [apiInfoItems.length, modelsQuery.data, preferredKey, t]
   )
 
+  const exampleModel = pickExampleModel(modelsQuery.data ?? [])
+  const exampleGptModel = pickGptExample(modelsQuery.data ?? [])
+
   const requestExample = useMemo<RequestExample>(() => {
     const endpoint = normalizeEndpoint(apiInfoItems[0]?.url)
-    const model = modelsQuery.data?.[0] ?? 'gpt-4o-mini'
+    const model =
+      pickExampleModel(modelsQuery.data ?? []) ||
+      t('Copy a name from the model square')
     const keyName = preferredKey?.name ?? t('No API key yet')
     const ready = Boolean(preferredKey?.id && model)
 
@@ -616,84 +630,107 @@ export function OverviewDashboard() {
     saveSetupGuideExpanded(nextExpanded)
   }
 
+  const recentFailures = useQuery({
+    queryKey: ['my-recent-requests', 5],
+    queryFn: () => getMyRecentRequests(5),
+    staleTime: 15_000,
+    retry: false,
+  })
+  const latestRequest = recentFailures.data?.data?.items?.[0]
+  const failureHint =
+    latestRequest && latestRequest.outcome !== 'success'
+      ? requestFailureHint(t, latestRequest)
+      : null
+
   return (
     <div className='flex flex-col gap-4'>
+      {failureHint && (
+        <div className='rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm leading-relaxed'>
+          {failureHint}
+        </div>
+      )}
       {setupGuideExpanded ? (
-        <CardStaggerContainer className='grid items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]'>
-          <CardStaggerItem className='bg-card h-full overflow-hidden rounded-2xl border shadow-xs'>
-            <div className='relative h-full overflow-hidden p-4 sm:p-5'>
-              <SetupGuideBackdrop />
-              <div className='relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]'>
-                <div className='flex min-w-0 flex-col gap-5'>
-                  <div className='flex flex-wrap items-start justify-between gap-3'>
-                    <div className='flex max-w-2xl flex-col gap-1'>
-                      <div className='text-muted-foreground flex items-center gap-2 text-xs font-medium tracking-wider uppercase'>
-                        <ListChecks className='size-3.5' aria-hidden='true' />
-                        {t('Get started')}
+        <>
+          <CardStaggerContainer className='grid items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]'>
+            <CardStaggerItem className='bg-card h-full overflow-hidden rounded-2xl border shadow-xs'>
+              <div className='relative h-full overflow-hidden p-4 sm:p-5'>
+                <SetupGuideBackdrop />
+                <div className='relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]'>
+                  <div className='flex min-w-0 flex-col gap-5'>
+                    <div className='flex flex-wrap items-start justify-between gap-3'>
+                      <div className='flex max-w-2xl flex-col gap-1'>
+                        <div className='text-muted-foreground flex items-center gap-2 text-xs font-medium tracking-wider uppercase'>
+                          <ListChecks className='size-3.5' aria-hidden='true' />
+                          {t('Get started')}
+                        </div>
+                        <h3 className='text-xl font-semibold tracking-tight sm:text-2xl'>
+                          {t('Build on your API gateway in minutes')}
+                        </h3>
+                        <p className='text-muted-foreground max-w-xl text-sm leading-relaxed'>
+                          {t(
+                            'A focused home for keys, balance, routing, and service health.'
+                          )}
+                        </p>
                       </div>
-                      <h3 className='text-xl font-semibold tracking-tight sm:text-2xl'>
-                        {t('Build on your API gateway in minutes')}
-                      </h3>
-                      <p className='text-muted-foreground max-w-xl text-sm leading-relaxed'>
-                        {t(
-                          'A focused home for keys, balance, routing, and service health.'
-                        )}
-                      </p>
+                      <div className='flex flex-wrap items-center gap-2'>
+                        <Button
+                          variant='outline'
+                          size='sm'
+                          onClick={handleSetupGuideToggle}
+                        >
+                          <ChevronUp data-icon='inline-start' />
+                          {t('Hide setup guide')}
+                        </Button>
+                        <Button size='sm' render={<Link to='/keys' />}>
+                          <KeyRound data-icon='inline-start' />
+                          {t('Create API Key')}
+                        </Button>
+                      </div>
                     </div>
-                    <div className='flex flex-wrap items-center gap-2'>
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        onClick={handleSetupGuideToggle}
-                      >
-                        <ChevronUp data-icon='inline-start' />
-                        {t('Hide setup guide')}
-                      </Button>
-                      <Button size='sm' render={<Link to='/keys' />}>
-                        <KeyRound data-icon='inline-start' />
-                        {t('Create API Key')}
-                      </Button>
-                    </div>
+
+                    <ol className='bg-background/45 rounded-2xl border p-2 backdrop-blur'>
+                      {startSteps.map((step, index) => (
+                        <StartStepItem
+                          key={step.title}
+                          step={step}
+                          index={index}
+                          isLast={index === startSteps.length - 1}
+                        />
+                      ))}
+                    </ol>
                   </div>
 
-                  <ol className='bg-background/45 rounded-2xl border p-2 backdrop-blur'>
-                    {startSteps.map((step, index) => (
-                      <StartStepItem
-                        key={step.title}
-                        step={step}
-                        index={index}
-                        isLast={index === startSteps.length - 1}
-                      />
-                    ))}
-                  </ol>
+                  <RequestPreview
+                    example={requestExample}
+                    signals={heroSignals}
+                  />
                 </div>
-
-                <RequestPreview
-                  example={requestExample}
-                  signals={heroSignals}
-                />
               </div>
-            </div>
-          </CardStaggerItem>
+            </CardStaggerItem>
 
-          <CardStaggerItem className='bg-card h-full rounded-2xl border p-4 shadow-xs sm:p-5'>
-            <div className='flex h-full flex-col gap-4'>
-              <div className='flex flex-col gap-1'>
-                <div className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
-                  {t('Recommended actions')}
+            <CardStaggerItem className='bg-card h-full rounded-2xl border p-4 shadow-xs sm:p-5'>
+              <div className='flex h-full flex-col gap-4'>
+                <div className='flex flex-col gap-1'>
+                  <div className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
+                    {t('Recommended actions')}
+                  </div>
+                  <h3 className='text-lg font-semibold tracking-tight'>
+                    {t('Keep the platform ready')}
+                  </h3>
                 </div>
-                <h3 className='text-lg font-semibold tracking-tight'>
-                  {t('Keep the platform ready')}
-                </h3>
+                <div className='grid gap-2'>
+                  {visibleQuickActions.map((action) => (
+                    <QuickActionItem key={action.title} action={action} />
+                  ))}
+                </div>
               </div>
-              <div className='grid gap-2'>
-                {visibleQuickActions.map((action) => (
-                  <QuickActionItem key={action.title} action={action} />
-                ))}
-              </div>
-            </div>
-          </CardStaggerItem>
-        </CardStaggerContainer>
+            </CardStaggerItem>
+          </CardStaggerContainer>
+          <ClientSetupSnippets
+            model={exampleModel}
+            gptModel={exampleGptModel}
+          />
+        </>
       ) : (
         <CardStaggerContainer>
           <CardStaggerItem className='bg-card overflow-hidden rounded-2xl border shadow-xs'>
